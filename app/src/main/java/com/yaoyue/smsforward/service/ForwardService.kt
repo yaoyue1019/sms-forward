@@ -13,6 +13,12 @@ import android.telephony.SmsMessage
 import android.util.Log
 import com.yaoyue.smsforward.IForwardBinder
 import com.yaoyue.smsforward.R
+import com.yaoyue.smsforward.message.ForwardMessage
+import com.yaoyue.smsforward.response.BaseResponse
+import com.yaoyue.smsforward.response.isSuccess
+import com.yaoyue.smsforward.utils.HttpUtil
+import com.yaoyue.smsforward.utils.backgroundThread
+import java.util.regex.Pattern
 
 class ForwardService : Service() {
     companion object {
@@ -116,11 +122,32 @@ class ForwardService : Service() {
                 Log.d("ForwardService", "收到短信广播")
                 val pdus = intent.extras?.get("pdus") as Array<*>?
                 pdus?.forEach { pdu ->
-                    // 将 PDU 字节数组解析为 SmsMessage 对象
                     val smsMessage = SmsMessage.createFromPdu(pdu as ByteArray)
-                    Log.d("ForwardService", "收到短信：发件人=${smsMessage.originatingAddress}, 内容=${smsMessage.messageBody}")
+                    val sim = intent.extras?.getInt("subscription", -1)
+                    val tel = "13000000000"
+                    Log.d("ForwardService", "收到短信：发件人=${smsMessage.originatingAddress}, 内容=${smsMessage.messageBody}, sim=${sim}")
+                    backgroundThread {
+                        if (smsMessage.originatingAddress == "10681556072155840001") {
+                            val response: BaseResponse? = HttpUtil.post(ForwardMessage(tel, regCode(smsMessage.messageBody)))
+                            if (response.isSuccess()) {
+                                Log.d("ForwardService", "短信转发成功")
+                            } else {
+                                Log.d("ForwardService", "短信转发失败")
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun regCode(message: String): String {
+        val reg = "(\\d{6})"
+        val pattern = Pattern.compile(reg)
+        val matcher = pattern.matcher(message)
+        if (matcher.find()) {
+            return matcher.group(1)
+        }
+        return ""
     }
 }
