@@ -77,7 +77,20 @@ class MainActivity : ComponentActivity() {
 
     private fun bindForwardService() {
         val intent = Intent(this, ForwardService::class.java)
+        if(!isServiceRunning(ForwardService::class.java)) {
+            startForegroundService(intent)
+        }
         bindService(intent, forwardServiceConnection, Context.BIND_AUTO_CREATE)
+    }
+
+    private fun isServiceRunning(serviceClass: Class<*>): Boolean {
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        for (service in activityManager.getRunningServices(Int.MAX_VALUE)) {
+            if (serviceClass.name == service.service.className) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun checkNecessaryPermissions(): Boolean {

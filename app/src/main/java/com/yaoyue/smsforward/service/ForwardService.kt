@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.telephony.SmsMessage
 import android.util.Log
 import com.yaoyue.smsforward.IForwardBinder
+import com.yaoyue.smsforward.R
 
 class ForwardService : Service() {
     companion object {
@@ -20,6 +21,7 @@ class ForwardService : Service() {
         const val STATE_STOPPED = 2
     }
 
+    private lateinit var channel: NotificationChannel
     private var state = STATE_NONE
     private val binder = object : IForwardBinder.Stub() {
         override fun isRunning(): Boolean {
@@ -45,19 +47,25 @@ class ForwardService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val channel = NotificationChannel(
+        Log.d("ForwardService", "forward service onCreate")
+        channel = NotificationChannel(
             "channel_id",
             "短信转发服务通知",
-            NotificationManager.IMPORTANCE_LOW
-        )
-        // 获取通知管理器并创建渠道
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            setAllowBubbles(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+        }
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(channel)
-        Log.d("ForwardService", "forward service onCreate")
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        if (state == STATE_RUNNING) {
+            unregisterSmsReceiver()
+        }
         Log.d("ForwardService", "forward service onDestroy")
     }
 
@@ -73,6 +81,13 @@ class ForwardService : Service() {
             1, Notification.Builder(this, "channel_id")
                 .setContentTitle("短信转发")
                 .setContentText("短信转发服务正在运行")
+                .setOngoing(true)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setPriority(Notification.PRIORITY_LOW)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setAutoCancel(false)
+                .setFlag(Notification.FLAG_NO_CLEAR, true)
+                .setFlag(Notification.FLAG_ONGOING_EVENT, true)
                 .build()
         )
         registerSmsReceiver()
